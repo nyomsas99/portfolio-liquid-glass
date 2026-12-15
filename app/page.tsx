@@ -28,6 +28,8 @@ import {
   Wrench,
   Zap,
   Menu,
+  Award,
+  BadgeCheck,
 } from "lucide-react";
 
 // ==========================================
@@ -83,6 +85,18 @@ interface ProjectItem {
   repoUrl: string;
 }
 
+interface CertificationItem {
+  id: number;
+  title: string;
+  issuer: string;
+  year: string;
+  category: string;
+  credentialId: string;
+  image: string;
+  credentialUrl: string;
+  skills: string[];
+}
+
 // ==========================================
 // KOMPONEN ANIMASI MENGETIK NAMA (HURUF SATU PER SATU)
 // ==========================================
@@ -136,7 +150,7 @@ function TypewriterName({
       {!isDone && (
         <span
           aria-hidden="true"
-          className="inline-block w-[3px] sm:w-[4px] h-[0.95em] ml-1.5 rounded-full"
+          className="inline-block w-[3px] sm:w-[4px] h-[0.95em] ml-1.5 rounded-full animate-pulse"
           style={{
             backgroundColor: "var(--accent-primary)",
           }}
@@ -147,15 +161,17 @@ function TypewriterName({
 }
 
 // ==========================================
-// KOMPONEN TRANSISI TEKS (KANAN KE KIRI)
+// KOMPONEN TRANSISI TEKS MULTI-ARAH + BLUR REVEAL
 // ==========================================
 function RevealText({
   children,
   delay = 0,
+  direction = "up",
   className = "",
 }: {
   children: React.ReactNode;
   delay?: number;
+  direction?: "up" | "left" | "right" | "scale";
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -172,7 +188,77 @@ function RevealText({
           observer.unobserve(el);
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.14 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const getHiddenTransform = () => {
+    switch (direction) {
+      case "left":
+        return "translate3d(-32px, 0, 0) scale(0.98)";
+      case "right":
+        return "translate3d(32px, 0, 0) scale(0.98)";
+      case "scale":
+        return "translate3d(0, 18px, 0) scale(0.93)";
+      case "up":
+      default:
+        return "translate3d(0, 28px, 0) scale(0.98)";
+    }
+  };
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        opacity: visible ? 1 : 0,
+        filter: visible ? "blur(0px)" : "blur(6px)",
+        transform: visible ? "translate3d(0, 0, 0) scale(1)" : getHiddenTransform(),
+        transition: `opacity 720ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, transform 800ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, filter 720ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms`,
+        willChange: "opacity, transform, filter",
+      }}
+      className={className}
+    >
+      {children}
+    </div>
+  );
+}
+
+// ==========================================
+// KOMPONEN ANIMASI SCROLL GAMBAR (BLUR + KEN BURNS ZOOM + KILAU CAHAYA)
+// ==========================================
+function ScrollImage({
+  src,
+  alt,
+  className = "",
+  wrapperClassName = "",
+  delay = 80,
+  onError,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  wrapperClassName?: string;
+  delay?: number;
+  onError?: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setInView(entry.isIntersecting);
+      },
+      {
+        threshold: 0.16,
+        rootMargin: "0px 0px -25px 0px",
+      }
     );
 
     observer.observe(el);
@@ -182,11 +268,116 @@ function RevealText({
   return (
     <div
       ref={ref}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={`transition-all duration-700 ease-out ${
-        visible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-12"
-      } ${className}`}
+      style={{
+        opacity: inView ? 1 : 0,
+        filter: inView ? "blur(0px)" : "blur(8px)",
+        transform: inView
+          ? "translate3d(0, 0, 0) scale(1)"
+          : "translate3d(0, 28px, 0) scale(0.9)",
+        transition: `opacity 700ms cubic-bezier(0.16, 1, 0.3, 1) ${
+          inView ? delay : 0
+        }ms, transform 850ms cubic-bezier(0.16, 1, 0.3, 1) ${
+          inView ? delay : 0
+        }ms, filter 750ms cubic-bezier(0.16, 1, 0.3, 1) ${inView ? delay : 0}ms`,
+        willChange: "opacity, transform, filter",
+      }}
+      className={`relative overflow-hidden ${wrapperClassName}`}
     >
+      <img
+        src={src}
+        alt={alt}
+        onError={onError}
+        style={{
+          transform: inView ? "scale(1)" : "scale(1.15)",
+          transition: `transform 1100ms cubic-bezier(0.16, 1, 0.3, 1) ${
+            inView ? delay : 0
+          }ms`,
+        }}
+        className={className}
+      />
+
+      {/* Kilau Cahaya Liquid Glass saat gambar muncul */}
+      <span
+        aria-hidden="true"
+        style={{
+          transform: inView ? "translateX(140%) skewX(-20deg)" : "translateX(-140%) skewX(-20deg)",
+          transition: `transform 1000ms cubic-bezier(0.22, 1, 0.36, 1) ${
+            inView ? delay + 180 : 0
+          }ms`,
+          background:
+            "linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)",
+        }}
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/2"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// KOMPONEN KARTU KACA 3D TILT + PANTULAN CAHAYA KURSOR
+// ==========================================
+function TiltGlassCard({
+  children,
+  onClick,
+  className = "",
+  maxTilt = 5,
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  className?: string;
+  maxTilt?: number;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
+  const [spotlight, setSpotlight] = useState({ x: 50, y: 50, opacity: 0 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+
+    const rotateX = ((y - centerY) / centerY) * -maxTilt;
+    const rotateY = ((x - centerX) / centerX) * maxTilt;
+
+    setTilt({ rotateX, rotateY });
+    setSpotlight({ x, y, opacity: 1 });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rotateX: 0, rotateY: 0 });
+    setSpotlight((prev) => ({ ...prev, opacity: 0 }));
+  };
+
+  return (
+    <div
+      ref={cardRef}
+      onClick={onClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        transform: `perspective(1000px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
+        transition:
+          spotlight.opacity === 1
+            ? "transform 120ms ease-out"
+            : "transform 500ms cubic-bezier(0.22, 1, 0.36, 1)",
+        willChange: "transform",
+      }}
+      className={`relative overflow-hidden ${className}`}
+    >
+      {/* Pantulan Cahaya Dinamis mengikuti kursor */}
+      <div
+        aria-hidden="true"
+        style={{
+          opacity: spotlight.opacity,
+          background: `radial-gradient(320px circle at ${spotlight.x}px ${spotlight.y}px, rgba(255, 255, 255, 0.14), transparent 70%)`,
+          transition: "opacity 300ms ease",
+        }}
+        className="pointer-events-none absolute inset-0 z-10"
+      />
       {children}
     </div>
   );
@@ -266,7 +457,7 @@ const QUICK_METRICS = [
   },
   {
     id: 2,
-    value: "6+ Proyek",
+    value: "7+ Proyek",
     label: "Sistem Terimplementasi",
     sublabel: "Energi, Web & IoT",
     type: "layers",
@@ -292,12 +483,74 @@ const MARQUEE_ITEMS = [
   "Next.js & React",
   "PHP Native & MySQL",
   "ESP32 & Arduino IoT",
+  "Undangan Pernikahan Digital",
   "MPPT & Solar Power System",
   "RFID & Smart Home Automation",
 ];
 
 // ==========================================
-// 2. RIWAYAT PENDIDIKAN
+// 2. DAFTAR SERTIFIKASI & PELATIHAN (FILE: public/certificates/s1.jpeg - s5.jpeg)
+// ==========================================
+const CERTIFICATIONS: CertificationItem[] = [
+  {
+    id: 1,
+    title: "Sertifikat Kompetensi Junior Technician Pemeliharaan Jaringan Tegangan Menengah",
+    issuer: "PT Sentra Teknologi Terapan (LSK Ketenagalistrikan - YPK PLN)",
+    year: "2024",
+    category: "Electrical & Automation",
+    credentialId: "6420.0.27.D052.07.2024",
+    image: "/certificates/s1.jpeg",
+    credentialUrl: "#",
+    skills: ["Pemeliharaan JTM", "Saluran Udara TM", "Sistem Pembumian"],
+  },
+  {
+    id: 2,
+    title: "Juara 2 Java Programming Contest (Live Coding)",
+    issuer: "Fakultas Sains dan Teknologi — Universitas Islam As-Syafi'iyah",
+    year: "2020",
+    category: "Programming",
+    credentialId: "0002/FST-TI/NGOBAR/IX/2020",
+    image: "/certificates/s2.jpeg",
+    credentialUrl: "#",
+    skills: ["Java Programming", "Live Coding", "Algoritma & Logika"],
+  },
+  {
+    id: 3,
+    title: "Sertifikat Kompetensi Programmable Logic Controller (PLC)",
+    issuer: "Universitas Teknokrat Indonesia & LPBM Teknokrat",
+    year: "2021",
+    category: "Electrical & Automation",
+    credentialId: "0021/G.121/IIa4.1/2021",
+    image: "/certificates/s3.jpeg",
+    credentialUrl: "#",
+    skills: ["PLC", "Otomasi Industri", "Sistem Kendali"],
+  },
+  {
+    id: 4,
+    title: "Sertifikat Pelatihan Listrik 3 Phase (3 Phase Electric Training)",
+    issuer: "Universitas Teknokrat Indonesia & LPBM Teknokrat",
+    year: "2021",
+    category: "Electrical & Automation",
+    credentialId: "0018/G.121/IIb4.1/2021",
+    image: "/certificates/s4.jpeg",
+    credentialUrl: "#",
+    skills: ["Listrik 3 Phase", "Instalasi Tenaga", "Panel Kontrol"],
+  },
+  {
+    id: 5,
+    title: "Sebelas Maret International IoT Challenge 2021 (SEMAR-IOT)",
+    issuer: "Universitas Sebelas Maret (Participant — Sai Team UTI)",
+    year: "2021",
+    category: "IoT & Hardware",
+    credentialId: "SEMAR-IOT 2021",
+    image: "/certificates/s5.jpeg",
+    credentialUrl: "#",
+    skills: ["Internet of Things (IoT)", "Embedded Systems", "Prototyping"],
+  },
+];
+
+// ==========================================
+// 3. RIWAYAT PENDIDIKAN
 // ==========================================
 const EDUCATION = [
   {
@@ -331,7 +584,7 @@ const EDUCATION = [
 ];
 
 // ==========================================
-// 3. DAFTAR PROYEK PILIHAN (LENGKAP DENGAN FOTO & SPESIFIKASI)
+// 4. DAFTAR PROYEK PILIHAN (LENGKAP DENGAN FOTO & SPESIFIKASI)
 // ==========================================
 const PROJECTS: ProjectItem[] = [
   {
@@ -467,6 +720,28 @@ const PROJECTS: ProjectItem[] = [
     demoUrl: "#",
     repoUrl: "#",
   },
+  {
+    id: 7,
+    title: "Website Undangan Pernikahan Digital Interaktif",
+    category: "Web App",
+    image: "/projects/up.png",
+    description:
+      "Pengembangan berbagai tema website undangan pernikahan digital responsif (seperti tema Raka & Nadya dan Octo & Rani) dengan personalisasi nama tamu otomatis via URL, buku tamu & konfirmasi RSVP real-time berbasis Google Sheets dan Google Apps Script, pemutar musik latar, hitung mundur acara, serta amplop digital.",
+    specs: [
+      { label: "Tema & Template", value: "Kustom Multi-Tema (Raka & Nadya, Octo & Rani)" },
+      { label: "Backend & RSVP", value: "Google Sheets & Google Apps Script API" },
+      { label: "Personalisasi Tamu", value: "Parameter URL Dinamis (?to=Nama+Tamu)" },
+      { label: "Hosting & CDN", value: "Netlify & Cloudflare Pages" },
+    ],
+    highlights: [
+      "Menampilkan nama tamu undangan secara otomatis pada sampul undangan melalui tautan khusus tanpa membuat halaman terpisah.",
+      "Integrasi konfirmasi kehadiran (RSVP) dan papan ucapan doa tamu secara real-time langsung ke Google Sheets melalui Apps Script.",
+      "Dilengkapi pemutar musik latar otomatis, hitung mundur hari H, peta lokasi acara, galeri foto, dan fitur salin nomor rekening amplop digital.",
+    ],
+    tech: ["HTML5 / CSS3 / JS", "Google Apps Script", "Google Sheets DB", "Netlify & Cloudflare"],
+    demoUrl: "#",
+    repoUrl: "#",
+  },
 ];
 
 const SKILLS = [
@@ -477,12 +752,12 @@ const SKILLS = [
   },
   {
     title: "Backend & Database",
-    items: ["PHP Native","Laravel", "MySQL", "Multi-Role Auth", "RESTful API", "PDF & Excel Reporting"],
+    items: ["PHP Native", "Laravel", "MySQL", "Multi-Role Auth", "RESTful API", "PDF & Excel Reporting"],
     type: "terminal",
   },
   {
     title: "Electrical, Embedded & IoT",
-    items: ["PLTS Off-Grid & MPPT", "ESP32 & Arduino Uno", "C / C++ Firmware", "RFID,Load Cell & RTC", "Servo & Relay Isolation","Python","PLC"],
+    items: ["PLTS Off-Grid & MPPT", "ESP32 & Arduino Uno", "C / C++ Firmware", "RFID, Load Cell & RTC", "Servo & Relay Isolation", "Python", "PLC"],
     type: "cpu",
   },
 ];
@@ -493,16 +768,23 @@ export default function Home() {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState("Semua");
+  const [activeCertFilter, setActiveCertFilter] = useState("Semua");
   const [imgError, setImgError] = useState(false);
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sentStatus, setSentStatus] = useState<string | null>(null);
   const [cvModalOpen, setCvModalOpen] = useState(false);
   const [downloadingCv, setDownloadingCv] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [modalImgError, setModalImgError] = useState(false);
   const [cardImgErrors, setCardImgErrors] = useState<Record<number, boolean>>({});
+
+  // State untuk Sertifikasi
+  const [selectedCert, setSelectedCert] = useState<CertificationItem | null>(null);
+  const [certModalImgError, setCertModalImgError] = useState(false);
+  const [certCardImgErrors, setCertCardImgErrors] = useState<Record<number, boolean>>({});
 
   const switcherRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -536,10 +818,26 @@ export default function Home() {
     document.documentElement.setAttribute("data-mode", initialMode);
   }, []);
 
+  // Pantau posisi scroll untuk progress bar bagian atas
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollTop = window.scrollY;
+      const docHeight =
+        document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const progress = docHeight > 0 ? Math.min(Math.max(scrollTop / docHeight, 0), 1) : 0;
+      setScrollProgress(progress);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSelectedProject(null);
+        setSelectedCert(null);
         setCvModalOpen(false);
         setThemeMenuOpen(false);
         setMobileMenuOpen(false);
@@ -548,7 +846,7 @@ export default function Home() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
-  // Hapus otomatis floating badge "Powered by Netlify" (termasuk Shadow DOM)
+
   // Hapus otomatis elemen luar / badge "Powered by Netlify" (termasuk Closed Shadow DOM)
   useEffect(() => {
     const removeNetlifyBadge = () => {
@@ -607,7 +905,6 @@ export default function Home() {
   const syncUrlParams = (newTheme: ThemeId, newMode: ModeType) => {
     window.history.replaceState(null, "", `?theme=${newTheme}&mode=${newMode}`);
   };
-  
 
   const handleSelectTheme = (newTheme: ThemeId) => {
     setTheme(newTheme);
@@ -628,6 +925,11 @@ export default function Home() {
   const openProjectModal = (project: ProjectItem) => {
     setModalImgError(false);
     setSelectedProject(project);
+  };
+
+  const openCertModal = (cert: CertificationItem) => {
+    setCertModalImgError(false);
+    setSelectedCert(cert);
   };
 
   const handleDownloadCV = async () => {
@@ -659,6 +961,13 @@ export default function Home() {
       (e) =>
         `<div style="margin-bottom:8px;">
           <strong>${e.institution}</strong> — ${e.major} <span style="color:#555;">(${e.location})</span>
+        </div>`
+    ).join("");
+
+    const certificationsHtml = CERTIFICATIONS.map(
+      (c) =>
+        `<div style="margin-bottom:8px;">
+          <strong>${c.title}</strong> — ${c.issuer} <span style="color:#555;">(${c.year})</span>
         </div>`
     ).join("");
 
@@ -698,6 +1007,8 @@ export default function Home() {
           <p style="font-size:14px;color:#334155;margin-top:12px;">${PROFILE.bio}</p>
           <h2>Riwayat Pendidikan</h2>
           ${educationHtml}
+          <h2>Sertifikasi & Pelatihan</h2>
+          ${certificationsHtml}
           <h2>Pengalaman & Proyek Utama</h2>
           ${projectsHtml}
           <h2>Keahlian Teknis</h2>
@@ -795,12 +1106,26 @@ export default function Home() {
 
   const currentThemeObj = THEMES.find((t) => t.id === theme) || THEMES[0];
   const categories = ["Semua", "Energy & Electrical", "Web App", "IoT & Hardware"];
+  const certCategories = ["Semua", "Electrical & Automation", "Programming", "IoT & Hardware"];
   const cleanWaDirect = PROFILE.whatsappNumber.replace(/\D/g, "");
 
   const filteredProjects =
     activeFilter === "Semua"
       ? PROJECTS
       : PROJECTS.filter((project) => project.category === activeFilter);
+
+  const filteredCertifications =
+    activeCertFilter === "Semua"
+      ? CERTIFICATIONS
+      : CERTIFICATIONS.filter((cert) => cert.category === activeCertFilter);
+
+  const navLinks = [
+    { href: "#projects", label: "Proyek" },
+    { href: "#certifications", label: "Sertifikasi" },
+    { href: "#education", label: "Pendidikan" },
+    { href: "#skills", label: "Keahlian" },
+    { href: "#contact", label: "Kontak" },
+  ];
 
   return (
     <div
@@ -809,20 +1134,67 @@ export default function Home() {
       className="relative min-h-screen overflow-x-hidden transition-colors duration-500"
       style={{ color: "var(--text-primary)" }}
     >
-      {/* Latar Belakang Fluid Liquid Blobs */}
-      {/* Latar Belakang Fluid Liquid Blobs (Halus & Bebas Kedip di Mobile) */}
+      {/* Keyframes Animasi Tambahan (Floating Avatar & Pop-in Modal) */}
+      <style>{`
+        @keyframes heroFloat {
+          0%, 100% { transform: translate3d(0, 0px, 0) rotate(0deg); }
+          50% { transform: translate3d(0, -10px, 0) rotate(0.8deg); }
+        }
+        @keyframes modalPopIn {
+          0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.94); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes backdropFadeIn {
+          0% { opacity: 0; }
+          100% { opacity: 1; }
+        }
+        .animate-hero-float {
+          animation: heroFloat 5.5s ease-in-out infinite;
+        }
+        .animate-modal-pop {
+          animation: modalPopIn 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-backdrop-fade {
+          animation: backdropFadeIn 240ms ease-out forwards;
+        }
+      `}</style>
+
+      {/* Scroll Progress Bar Bercahaya di Bagian Paling Atas */}
+      <div className="fixed top-0 inset-x-0 h-[3px] z-[60] pointer-events-none bg-transparent">
+        <div
+          style={{
+            transform: `scaleX(${scrollProgress})`,
+            transformOrigin: "left",
+            background:
+              "linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))",
+            boxShadow: "0 0 12px var(--accent-primary)",
+          }}
+          className="h-full w-full transition-transform duration-150 ease-out"
+        />
+      </div>
+
+      {/* Latar Belakang Fluid Liquid Blobs (Halus & Parallax-Reactive) */}
       <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
         <div
           className="absolute -top-24 -left-20 w-[460px] h-[460px] rounded-full animate-liquid transition-colors duration-700"
-          style={{ background: `radial-gradient(circle, var(--blob-1) 0%, transparent 70%)` }}
+          style={{
+            background: `radial-gradient(circle, var(--blob-1) 0%, transparent 70%)`,
+            transform: `translate3d(0, ${scrollProgress * 60}px, 0)`,
+          }}
         />
         <div
           className="absolute top-1/3 -right-24 w-[520px] h-[520px] rounded-full animate-liquid-slow transition-colors duration-700"
-          style={{ background: `radial-gradient(circle, var(--blob-2) 0%, transparent 70%)` }}
+          style={{
+            background: `radial-gradient(circle, var(--blob-2) 0%, transparent 70%)`,
+            transform: `translate3d(0, ${-scrollProgress * 80}px, 0)`,
+          }}
         />
         <div
           className="absolute -bottom-32 left-1/4 w-[480px] h-[480px] rounded-full animate-liquid transition-colors duration-700"
-          style={{ background: `radial-gradient(circle, var(--blob-3) 0%, transparent 70%)` }}
+          style={{
+            background: `radial-gradient(circle, var(--blob-3) 0%, transparent 70%)`,
+            transform: `translate3d(${scrollProgress * 50}px, 0, 0)`,
+          }}
         />
       </div>
 
@@ -840,7 +1212,7 @@ export default function Home() {
             style={{ color: "var(--text-primary)" }}
           >
             <span
-              className="w-2.5 h-2.5 rounded-full transition-all duration-500 shrink-0"
+              className="w-2.5 h-2.5 rounded-full transition-all duration-500 shrink-0 animate-pulse"
               style={{
                 backgroundColor: "var(--accent-primary)",
                 boxShadow: "0 0 12px var(--accent-primary)",
@@ -854,18 +1226,15 @@ export default function Home() {
             className="hidden md:flex items-center gap-5"
             style={{ color: "var(--text-secondary)" }}
           >
-            <a href="#projects" className="hover:opacity-75 transition-opacity">
-              Proyek
-            </a>
-            <a href="#education" className="hover:opacity-75 transition-opacity">
-              Pendidikan
-            </a>
-            <a href="#skills" className="hover:opacity-75 transition-opacity">
-              Keahlian
-            </a>
-            <a href="#contact" className="hover:opacity-75 transition-opacity">
-              Kontak
-            </a>
+            {navLinks.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="hover:opacity-75 transition-opacity"
+              >
+                {item.label}
+              </a>
+            ))}
           </div>
 
           {/* Tombol Aksi Kanan (CV, Dark/Light & Hamburger Mobile) */}
@@ -921,13 +1290,8 @@ export default function Home() {
 
         {/* Dropdown Menu Navigasi Mobile */}
         {mobileMenuOpen && (
-          <div className="md:hidden liquid-nav rounded-3xl w-full mt-2.5 p-3 shadow-2xl flex flex-col gap-1.5 text-sm font-medium">
-            {[
-              { href: "#projects", label: "Proyek" },
-              { href: "#education", label: "Pendidikan" },
-              { href: "#skills", label: "Keahlian" },
-              { href: "#contact", label: "Kontak" },
-            ].map((navItem) => (
+          <div className="md:hidden liquid-nav rounded-3xl w-full mt-2.5 p-3 shadow-2xl flex flex-col gap-1.5 text-sm font-medium animate-modal-pop">
+            {navLinks.map((navItem) => (
               <a
                 key={navItem.href}
                 href={navItem.href}
@@ -950,11 +1314,11 @@ export default function Home() {
       {selectedProject && (
         <div
           onClick={() => setSelectedProject(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md animate-backdrop-fade"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="liquid-nav rounded-[2rem] max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl"
+            className="liquid-nav rounded-[2rem] max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl animate-modal-pop"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-2">
@@ -1150,15 +1514,149 @@ export default function Home() {
         </div>
       )}
 
+      {/* Modal Pratinjau Sertifikat */}
+      {selectedCert && (
+        <div
+          onClick={() => setSelectedCert(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md animate-backdrop-fade"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="liquid-nav rounded-[2rem] max-w-2xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8 space-y-5 shadow-2xl animate-modal-pop"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="text-xs font-semibold px-3 py-1 rounded-full"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      border: "1px solid var(--glass-border)",
+                      color: "var(--accent-primary)",
+                    }}
+                  >
+                    {selectedCert.category}
+                  </span>
+                  <span
+                    className="text-xs font-medium px-2.5 py-1 rounded-full"
+                    style={{
+                      backgroundColor: "var(--glass-bg-2)",
+                      border: "1px solid var(--glass-border)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    Tahun {selectedCert.year}
+                  </span>
+                </div>
+                <h3 className="text-lg sm:text-2xl font-bold leading-snug">
+                  {selectedCert.title}
+                </h3>
+                <p className="text-xs sm:text-sm" style={{ color: "var(--text-secondary)" }}>
+                  Penerbit: <strong>{selectedCert.issuer}</strong>
+                  {selectedCert.credentialId ? ` • ID: ${selectedCert.credentialId}` : ""}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedCert(null)}
+                aria-label="Tutup Pratinjau Sertifikat"
+                className="liquid-pill p-2.5 rounded-full cursor-pointer hover:opacity-80 shrink-0"
+                style={{ color: "var(--text-primary)" }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div
+              className="w-full h-64 sm:h-80 rounded-2xl overflow-hidden flex items-center justify-center"
+              style={{
+                backgroundColor: "var(--glass-bg-2)",
+                border: "1px solid var(--glass-border)",
+              }}
+            >
+              {!certModalImgError ? (
+                <img
+                  src={selectedCert.image}
+                  alt={selectedCert.title}
+                  onError={() => setCertModalImgError(true)}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center p-6 max-w-md">
+                  <div
+                    className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent-primary)",
+                    }}
+                  >
+                    <Award className="w-6 h-6" />
+                  </div>
+                  <p className="text-sm font-semibold">Slot Dokumen / Foto Sertifikat</p>
+                  <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                    Simpan hasil scan atau foto sertifikat ke{" "}
+                    <code
+                      className="px-1.5 py-0.5 rounded font-mono"
+                      style={{
+                        backgroundColor: "var(--accent-soft)",
+                        color: "var(--accent-primary)",
+                      }}
+                    >
+                      public{selectedCert.image}
+                    </code>{" "}
+                    agar otomatis tampil di sini.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+              <div className="flex flex-wrap gap-2">
+                {selectedCert.skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="text-xs px-2.5 py-1 rounded-lg"
+                    style={{
+                      backgroundColor: "var(--glass-bg-2)",
+                      border: "1px solid var(--glass-border)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+
+              {selectedCert.credentialUrl !== "#" && (
+                <a
+                  href={selectedCert.credentialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5"
+                  style={{
+                    backgroundColor: "var(--btn-bg)",
+                    color: "var(--btn-text)",
+                  }}
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Verifikasi Kredensial
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal Pratinjau CV Otomatis */}
       {cvModalOpen && (
         <div
           onClick={() => setCvModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-backdrop-fade"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="liquid-nav rounded-[2rem] max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl"
+            className="liquid-nav rounded-[2rem] max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl animate-modal-pop"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -1223,6 +1721,23 @@ export default function Home() {
                   className="text-xs font-bold uppercase tracking-wider mb-2"
                   style={{ color: "var(--accent-primary)" }}
                 >
+                  Sertifikasi & Pelatihan
+                </h4>
+                <ul className="space-y-1.5" style={{ color: "var(--text-secondary)" }}>
+                  {CERTIFICATIONS.map((cert) => (
+                    <li key={cert.id}>
+                      <strong style={{ color: "var(--text-primary)" }}>{cert.title}</strong> —{" "}
+                      {cert.issuer} ({cert.year})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h4
+                  className="text-xs font-bold uppercase tracking-wider mb-2"
+                  style={{ color: "var(--accent-primary)" }}
+                >
                   Proyek Utama
                 </h4>
                 <ul className="space-y-1.5" style={{ color: "var(--text-secondary)" }}>
@@ -1266,7 +1781,7 @@ export default function Home() {
       {/* Floating Liquid Glass Theme Switcher */}
       <div ref={switcherRef} className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
         {themeMenuOpen && (
-          <div className="liquid-nav rounded-3xl p-3 mb-3 w-56 shadow-2xl">
+          <div className="liquid-nav rounded-3xl p-3 mb-3 w-56 shadow-2xl animate-modal-pop">
             <div className="flex items-center justify-between px-3 py-1.5">
               <p
                 className="text-[11px] font-semibold uppercase tracking-wider"
@@ -1350,7 +1865,7 @@ export default function Home() {
 
             <div className="flex flex-col-reverse lg:flex-row items-start lg:items-center justify-between gap-8 sm:gap-10">
               <div className="flex-1 overflow-hidden">
-                <RevealText delay={0}>
+                <RevealText delay={0} direction="left">
                   <div
                     className="inline-flex items-center gap-2 liquid-pill rounded-full px-4 py-1.5 text-xs font-medium mb-5"
                     style={{ color: "var(--accent-primary)" }}
@@ -1365,7 +1880,7 @@ export default function Home() {
                   <TypewriterName text={PROFILE.name} speed={85} delay={250} />
                 </h1>
 
-                <RevealText delay={240}>
+                <RevealText delay={200} direction="up">
                   <p
                     className="mt-3 text-lg sm:text-xl font-medium"
                     style={{ color: "var(--text-secondary)" }}
@@ -1374,7 +1889,7 @@ export default function Home() {
                   </p>
                 </RevealText>
 
-                <RevealText delay={360}>
+                <RevealText delay={320} direction="up">
                   <p
                     className="mt-4 text-sm sm:text-base max-w-2xl leading-relaxed opacity-90"
                     style={{ color: "var(--text-secondary)" }}
@@ -1383,11 +1898,11 @@ export default function Home() {
                   </p>
                 </RevealText>
 
-                <RevealText delay={480}>
+                <RevealText delay={440} direction="up">
                   <div className="mt-8 flex flex-wrap items-center gap-3.5">
                     <a
                       href="#projects"
-                      className="px-6 py-3.5 rounded-full font-semibold text-sm transition-all flex items-center gap-2 hover:opacity-90"
+                      className="px-6 py-3.5 rounded-full font-semibold text-sm transition-all flex items-center gap-2 hover:scale-[1.03] active:scale-95"
                       style={{
                         backgroundColor: "var(--btn-bg)",
                         color: "var(--btn-text)",
@@ -1402,7 +1917,7 @@ export default function Home() {
                       type="button"
                       onClick={handleDownloadCV}
                       disabled={downloadingCv}
-                      className="liquid-pill px-6 py-3.5 rounded-full font-semibold text-sm transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95"
+                      className="liquid-pill px-6 py-3.5 rounded-full font-semibold text-sm transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.03] active:scale-95"
                       style={{ color: "var(--text-primary)" }}
                     >
                       <Download
@@ -1418,7 +1933,7 @@ export default function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="GitHub"
-                        className="liquid-pill p-3 rounded-full hover:scale-105 transition-transform"
+                        className="liquid-pill p-3 rounded-full hover:scale-110 transition-transform"
                         style={{ color: "var(--text-primary)" }}
                       >
                         <GithubIcon className="w-4 h-4" />
@@ -1428,7 +1943,7 @@ export default function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="LinkedIn"
-                        className="liquid-pill p-3 rounded-full hover:scale-105 transition-transform"
+                        className="liquid-pill p-3 rounded-full hover:scale-110 transition-transform"
                         style={{ color: "var(--text-primary)" }}
                       >
                         <LinkedinIcon className="w-4 h-4" />
@@ -1438,7 +1953,7 @@ export default function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Instagram"
-                        className="liquid-pill p-3 rounded-full hover:scale-105 transition-transform"
+                        className="liquid-pill p-3 rounded-full hover:scale-110 transition-transform"
                         style={{ color: "var(--text-primary)" }}
                       >
                         <InstagramIcon className="w-4 h-4" />
@@ -1448,7 +1963,7 @@ export default function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="WhatsApp"
-                        className="liquid-pill p-3 rounded-full hover:scale-105 transition-transform"
+                        className="liquid-pill p-3 rounded-full hover:scale-110 transition-transform"
                         style={{ color: "var(--text-primary)" }}
                       >
                         <MessageCircle className="w-4 h-4" />
@@ -1458,9 +1973,12 @@ export default function Home() {
                 </RevealText>
               </div>
 
-              {/* Bingkai Foto Profil Liquid Glass */}
-              <div className="shrink-0 self-center lg:self-auto">
-                <div className="liquid-glass p-3 rounded-[2rem] relative">
+              {/* Bingkai Foto Profil Liquid Glass dengan Animasi Levitasi & 3D Tilt */}
+              <div className="shrink-0 self-center lg:self-auto animate-hero-float">
+                <TiltGlassCard
+                  maxTilt={8}
+                  className="liquid-glass p-3 rounded-[2rem] relative shadow-2xl"
+                >
                   <div
                     className="w-44 h-44 sm:w-56 sm:h-56 rounded-[1.5rem] overflow-hidden flex items-center justify-center"
                     style={{
@@ -1469,10 +1987,12 @@ export default function Home() {
                     }}
                   >
                     {!imgError ? (
-                      <img
+                      <ScrollImage
                         src={PROFILE.avatar}
                         alt={PROFILE.name}
+                        delay={120}
                         onError={() => setImgError(true)}
+                        wrapperClassName="w-full h-full"
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -1482,12 +2002,12 @@ export default function Home() {
                           style={{ color: "var(--accent-primary)" }}
                         />
                         <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                          Simpan foto di public/profile.jpg
+                          Simpan foto di public/profile.jpeg
                         </span>
                       </div>
                     )}
                   </div>
-                </div>
+                </TiltGlassCard>
               </div>
             </div>
           </div>
@@ -1495,8 +2015,11 @@ export default function Home() {
           {/* Kartu Sorotan Angka (Quick Metrics) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             {QUICK_METRICS.map((metric, index) => (
-              <RevealText key={metric.id} delay={index * 90}>
-                <div className="liquid-glass rounded-[1.5rem] p-4 sm:p-5 h-full flex flex-col sm:flex-row items-start gap-3 sm:gap-3.5 hover:-translate-y-1">
+              <RevealText key={metric.id} delay={index * 90} direction="scale">
+                <TiltGlassCard
+                  maxTilt={6}
+                  className="liquid-glass rounded-[1.5rem] p-4 sm:p-5 h-full flex flex-col sm:flex-row items-start gap-3 sm:gap-3.5"
+                >
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     style={{
@@ -1528,7 +2051,7 @@ export default function Home() {
                       {metric.sublabel}
                     </div>
                   </div>
-                </div>
+                </TiltGlassCard>
               </RevealText>
             ))}
           </div>
@@ -1557,53 +2080,65 @@ export default function Home() {
         {/* Projects Section */}
         <section id="projects" className="space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <RevealText>
+            <RevealText direction="left">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Proyek Pilihan</h2>
               <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
                 Klik kartu proyek untuk melihat foto dokumentasi dan spesifikasi teknis lengkap.
               </p>
             </RevealText>
 
-            {/* Filter Tabs (Grid 2x2 rapi di HP, Pill sebaris di Desktop) */}
-            <div className="liquid-pill rounded-2xl sm:rounded-full p-1.5 grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
-              {categories.map((cat) => {
-                const active = activeFilter === cat;
-                return (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveFilter(cat)}
-                    className="px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full text-xs font-medium text-center transition-all cursor-pointer truncate"
-                    style={{
-                      backgroundColor: active ? "var(--btn-bg)" : "transparent",
-                      color: active ? "var(--btn-text)" : "var(--text-secondary)",
-                    }}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Filter Tabs */}
+            <RevealText direction="right" delay={100}>
+              <div className="liquid-pill rounded-2xl sm:rounded-full p-1.5 grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
+                {categories.map((cat) => {
+                  const active = activeFilter === cat;
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => setActiveFilter(cat)}
+                      className="px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full text-xs font-medium text-center transition-all cursor-pointer truncate"
+                      style={{
+                        backgroundColor: active ? "var(--btn-bg)" : "transparent",
+                        color: active ? "var(--btn-text)" : "var(--text-secondary)",
+                      }}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </RevealText>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {filteredProjects.map((project, index) => (
-              <RevealText key={project.id} delay={index * 100}>
-                <article
+              <RevealText
+                key={project.id}
+                delay={(index % 2) * 120}
+                direction={index % 2 === 0 ? "left" : "right"}
+              >
+                <TiltGlassCard
                   onClick={() => openProjectModal(project)}
-                  className="liquid-glass rounded-[1.75rem] p-5 sm:p-7 h-full flex flex-col justify-between group hover:-translate-y-1.5 cursor-pointer"
+                  maxTilt={4.5}
+                  className="liquid-glass rounded-[1.75rem] p-5 sm:p-7 h-full flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
                     {!cardImgErrors[project.id] && (
                       <div
                         className="w-full h-44 sm:h-48 rounded-2xl overflow-hidden mb-4"
-                        style={{ border: "1px solid var(--glass-border)" }}
+                        style={{
+                          border: "1px solid var(--glass-border)",
+                          backgroundColor: "var(--glass-bg-2)",
+                        }}
                       >
-                        <img
+                        <ScrollImage
                           src={project.image}
                           alt={project.title}
+                          delay={100}
                           onError={() =>
                             setCardImgErrors((prev) => ({ ...prev, [project.id]: true }))
                           }
+                          wrapperClassName="w-full h-full"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       </div>
@@ -1625,14 +2160,14 @@ export default function Home() {
 
                         {project.status && (
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                             {project.status}
                           </span>
                         )}
                       </div>
 
                       <div
-                        className="flex items-center gap-1 shrink-0"
+                        className="flex items-center gap-1 shrink-0 relative z-20"
                         style={{ color: "var(--text-secondary)" }}
                       >
                         <button
@@ -1706,23 +2241,177 @@ export default function Home() {
                     </div>
 
                     <div
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold group-hover:translate-x-1 transition-transform"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold group-hover:translate-x-1.5 transition-transform"
                       style={{ color: "var(--accent-primary)" }}
                     >
                       <span>Lihat Foto & Spesifikasi</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </div>
                   </div>
-                </article>
+                </TiltGlassCard>
               </RevealText>
             ))}
           </div>
         </section>
-        
+
+        {/* Section Sertifikasi & Pelatihan */}
+        <section id="certifications" className="space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <RevealText direction="left">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Sertifikasi & Pelatihan
+              </h2>
+              <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
+                Klik kartu sertifikat untuk melihat pratinjau dokumen dan rincian kredensial.
+              </p>
+            </RevealText>
+
+            {/* Filter Tabs Sertifikasi */}
+            <RevealText direction="right" delay={100}>
+              <div className="liquid-pill rounded-2xl sm:rounded-full p-1.5 grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
+                {certCategories.map((cat) => {
+                  const active = activeCertFilter === cat;
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => setActiveCertFilter(cat)}
+                      className="px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full text-xs font-medium text-center transition-all cursor-pointer truncate"
+                      style={{
+                        backgroundColor: active ? "var(--btn-bg)" : "transparent",
+                        color: active ? "var(--btn-text)" : "var(--text-secondary)",
+                      }}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </RevealText>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredCertifications.map((cert, index) => (
+              <RevealText key={cert.id} delay={(index % 3) * 110} direction="scale">
+                <TiltGlassCard
+                  onClick={() => openCertModal(cert)}
+                  maxTilt={5}
+                  className="liquid-glass rounded-[1.75rem] p-6 sm:p-7 h-full flex flex-col justify-between group cursor-pointer"
+                >
+                  <div>
+                    {!certCardImgErrors[cert.id] && (
+                      <div
+                        className="w-full h-40 rounded-2xl overflow-hidden mb-4"
+                        style={{
+                          border: "1px solid var(--glass-border)",
+                          backgroundColor: "var(--glass-bg-2)",
+                        }}
+                      >
+                        <ScrollImage
+                          src={cert.image}
+                          alt={cert.title}
+                          delay={100}
+                          onError={() =>
+                            setCertCardImgErrors((prev) => ({ ...prev, [cert.id]: true }))
+                          }
+                          wrapperClassName="w-full h-full"
+                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: "var(--accent-soft)",
+                          border: "1px solid var(--glass-border)",
+                          color: "var(--accent-primary)",
+                        }}
+                      >
+                        <Award className="w-5 h-5" />
+                      </div>
+
+                      <span
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                        style={{
+                          backgroundColor: "var(--accent-soft)",
+                          border: "1px solid var(--glass-border)",
+                          color: "var(--accent-primary)",
+                        }}
+                      >
+                        {cert.year}
+                      </span>
+                    </div>
+
+                    <span
+                      className="inline-block text-[11px] font-medium mb-1.5"
+                      style={{ color: "var(--accent-primary)" }}
+                    >
+                      {cert.category}
+                    </span>
+
+                    <h3 className="text-base sm:text-lg font-semibold leading-snug">
+                      {cert.title}
+                    </h3>
+
+                    <p
+                      className="text-xs sm:text-sm mt-2 flex items-start gap-1.5 leading-relaxed"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      <BadgeCheck
+                        className="w-4 h-4 shrink-0 mt-0.5"
+                        style={{ color: "var(--accent-primary)" }}
+                      />
+                      <span>{cert.issuer}</span>
+                    </p>
+
+                    {cert.credentialId && (
+                      <p
+                        className="text-[11px] mt-1.5 font-mono"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        ID: {cert.credentialId}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-5 space-y-3.5">
+                    <div
+                      className="pt-3.5 flex flex-wrap gap-1.5"
+                      style={{ borderTop: "1px solid var(--glass-border)" }}
+                    >
+                      {cert.skills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="text-[11px] px-2.5 py-1 rounded-lg"
+                          style={{
+                            backgroundColor: "var(--glass-bg-2)",
+                            border: "1px solid var(--glass-border)",
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold group-hover:translate-x-1.5 transition-transform"
+                      style={{ color: "var(--accent-primary)" }}
+                    >
+                      <span>Lihat Sertifikat</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+                </TiltGlassCard>
+              </RevealText>
+            ))}
+          </div>
+        </section>
 
         {/* Section Riwayat Pendidikan */}
         <section id="education" className="space-y-8">
-          <RevealText>
+          <RevealText direction="left">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Riwayat Pendidikan</h2>
             <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
               Latar belakang pendidikan formal dari jenjang sekolah dasar hingga perguruan tinggi.
@@ -1731,8 +2420,15 @@ export default function Home() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {EDUCATION.map((edu, index) => (
-              <RevealText key={edu.id} delay={index * 110}>
-                <div className="liquid-glass rounded-[1.75rem] p-7 h-full flex items-start gap-4 hover:-translate-y-1">
+              <RevealText
+                key={edu.id}
+                delay={(index % 2) * 110}
+                direction={index % 2 === 0 ? "left" : "right"}
+              >
+                <TiltGlassCard
+                  maxTilt={4}
+                  className="liquid-glass rounded-[1.75rem] p-7 h-full flex items-start gap-4"
+                >
                   <div
                     className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 mt-0.5"
                     style={{
@@ -1771,7 +2467,7 @@ export default function Home() {
                       {edu.location}
                     </p>
                   </div>
-                </div>
+                </TiltGlassCard>
               </RevealText>
             ))}
           </div>
@@ -1779,7 +2475,7 @@ export default function Home() {
 
         {/* Skills Bento Grid */}
         <section id="skills" className="space-y-8">
-          <RevealText>
+          <RevealText direction="left">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Stack Teknologi</h2>
             <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
               Teknologi utama dari antarmuka web hingga pemrograman mikrokontroler dan sistem kelistrikan.
@@ -1788,8 +2484,11 @@ export default function Home() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {SKILLS.map((skill, index) => (
-              <RevealText key={skill.title} delay={index * 120}>
-                <div className="liquid-glass rounded-[1.75rem] p-7 h-full">
+              <RevealText key={skill.title} delay={index * 120} direction="scale">
+                <TiltGlassCard
+                  maxTilt={5}
+                  className="liquid-glass rounded-[1.75rem] p-7 h-full"
+                >
                   <div
                     className="w-11 h-11 rounded-2xl flex items-center justify-center mb-5"
                     style={{
@@ -1818,7 +2517,7 @@ export default function Home() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </TiltGlassCard>
               </RevealText>
             ))}
           </div>
@@ -1827,13 +2526,13 @@ export default function Home() {
         {/* Contact Section */}
         <section id="contact">
           <div className="liquid-glass rounded-[2.25rem] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-5 gap-10 items-center">
-            <RevealText className="lg:col-span-2 space-y-4">
+            <RevealText direction="left" className="lg:col-span-2 space-y-4">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Mari Berkolaborasi</h2>
               <p
                 className="text-sm leading-relaxed opacity-90"
                 style={{ color: "var(--text-secondary)" }}
               >
-                Tertarik berdiskusi mengenai sistem PLTS off-grid, aplikasi web, atau proyek otomasi IoT? Tulis pesan di formulir lalu kirim langsung ke WhatsApp atau Email saya.
+                Tertarik berdiskusi mengenai sistem PLTS off-grid, aplikasi web, undangan digital, atau proyek otomasi IoT? Tulis pesan di formulir lalu kirim langsung ke WhatsApp atau Email saya.
               </p>
 
               <div className="pt-2 space-y-3 text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -1869,90 +2568,92 @@ export default function Home() {
               </div>
             </RevealText>
 
-            <form ref={formRef} onSubmit={handleSendWhatsApp} className="lg:col-span-3 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Anda"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-2xl px-4 py-3 text-sm focus:outline-none transition-all"
-                  style={{
-                    backgroundColor: "var(--glass-bg-2)",
-                    border: "1px solid var(--glass-border)",
-                    color: "var(--text-primary)",
-                  }}
-                />
-                <input
-                  type="email"
-                  required
-                  placeholder="Email Anda"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full rounded-2xl px-4 py-3 text-sm focus:outline-none transition-all"
-                  style={{
-                    backgroundColor: "var(--glass-bg-2)",
-                    border: "1px solid var(--glass-border)",
-                    color: "var(--text-primary)",
-                  }}
-                />
-              </div>
-
-              <textarea
-                rows={4}
-                required
-                placeholder="Ceritakan kebutuhan proyek atau pesan Anda..."
-                value={formData.message}
-                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                className="w-full rounded-2xl px-4 py-3 text-sm focus:outline-none transition-all resize-none"
-                style={{
-                  backgroundColor: "var(--glass-bg-2)",
-                  border: "1px solid var(--glass-border)",
-                  color: "var(--text-primary)",
-                }}
-              />
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="submit"
-                  className="px-6 py-3.5 rounded-full font-semibold text-sm transition-all inline-flex items-center gap-2 cursor-pointer hover:opacity-90"
-                  style={{
-                    backgroundColor: "var(--btn-bg)",
-                    color: "var(--btn-text)",
-                    boxShadow: "0 0 20px var(--btn-glow)",
-                  }}
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  Kirim via WhatsApp
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSendEmail}
-                  disabled={sendingEmail}
-                  className="liquid-pill px-6 py-3.5 rounded-full font-semibold text-sm transition-all inline-flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  <Send className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
-                  {sendingEmail ? "Mengirim..." : "Kirim via Email"}
-                </button>
-              </div>
-
-              {sentStatus && (
-                <div
-                  className="inline-flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-full"
-                  style={{
-                    backgroundColor: "var(--accent-soft)",
-                    border: "1px solid var(--glass-border)",
-                    color: "var(--accent-primary)",
-                  }}
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>{sentStatus}</span>
+            <RevealText direction="right" delay={120} className="lg:col-span-3">
+              <form ref={formRef} onSubmit={handleSendWhatsApp} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nama Anda"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full rounded-2xl px-4 py-3 text-sm focus:outline-none transition-all"
+                    style={{
+                      backgroundColor: "var(--glass-bg-2)",
+                      border: "1px solid var(--glass-border)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email Anda"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full rounded-2xl px-4 py-3 text-sm focus:outline-none transition-all"
+                    style={{
+                      backgroundColor: "var(--glass-bg-2)",
+                      border: "1px solid var(--glass-border)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
                 </div>
-              )}
-            </form>
+
+                <textarea
+                  rows={4}
+                  required
+                  placeholder="Ceritakan kebutuhan proyek atau pesan Anda..."
+                  value={formData.message}
+                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  className="w-full rounded-2xl px-4 py-3 text-sm focus:outline-none transition-all resize-none"
+                  style={{
+                    backgroundColor: "var(--glass-bg-2)",
+                    border: "1px solid var(--glass-border)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    className="px-6 py-3.5 rounded-full font-semibold text-sm transition-all inline-flex items-center gap-2 cursor-pointer hover:scale-[1.03] active:scale-95"
+                    style={{
+                      backgroundColor: "var(--btn-bg)",
+                      color: "var(--btn-text)",
+                      boxShadow: "0 0 20px var(--btn-glow)",
+                    }}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Kirim via WhatsApp
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSendEmail}
+                    disabled={sendingEmail}
+                    className="liquid-pill px-6 py-3.5 rounded-full font-semibold text-sm transition-all inline-flex items-center gap-2 cursor-pointer hover:scale-[1.03] active:scale-95"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    <Send className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
+                    {sendingEmail ? "Mengirim..." : "Kirim via Email"}
+                  </button>
+                </div>
+
+                {sentStatus && (
+                  <div
+                    className="inline-flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-full animate-modal-pop"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      border: "1px solid var(--glass-border)",
+                      color: "var(--accent-primary)",
+                    }}
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>{sentStatus}</span>
+                  </div>
+                )}
+              </form>
+            </RevealText>
           </div>
         </section>
       </main>
